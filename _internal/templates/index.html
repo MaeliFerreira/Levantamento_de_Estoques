@@ -1,0 +1,1262 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Levantamento de Estoque e Cruzamento Fiscal</title>
+    <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+    <div class="container">
+        <nav class="topnav">
+            <div class="topnav-brand">
+                <span class="brand-icon">📊</span>
+                <span class="brand-name">Levantamento de Estoque</span>
+            </div>
+            <div class="topnav-steps">
+                <div class="step-item active" id="nav-step-1">
+                    <span class="step-badge">1</span>
+                    <span class="step-label">Upload</span>
+                </div>
+                <span class="step-sep">›</span>
+                <div class="step-item" id="nav-step-2">
+                    <span class="step-badge">2</span>
+                    <span class="step-label">Processar</span>
+                </div>
+                <span class="step-sep">›</span>
+                <div class="step-item" id="nav-step-3">
+                    <span class="step-badge">3</span>
+                    <span class="step-label">Resultados</span>
+                </div>
+            </div>
+            <div class="topnav-actions">
+                <button id="carregar-backup-btn" class="btn-topnav" onclick="openBackupModal()" title="Carregar backup salvo anteriormente">
+                    📂 Backup
+                </button>
+                <button id="salvar-backup-btn" class="btn-topnav btn-topnav-save" onclick="openSalvarBackupModal()" disabled title="Processe os dados primeiro para salvar um backup">
+                    💾 Salvar
+                </button>
+                <button id="new-analysis-btn" class="btn-topnav btn-topnav-new" style="display:none;">
+                    ↺ Nova Análise
+                </button>
+            </div>
+        </nav>
+
+        <!-- Sub-nav: Categorias (visível apenas em Resultados) -->
+        <div id="main-category-tabs" class="main-category-tabs" style="display:none;">
+            <button class="main-category-tab-btn active" data-category="mercadorias" onclick="switchMainCategory('mercadorias')">
+                🛒 Mercadorias
+            </button>
+            <button class="main-category-tab-btn" data-category="nao-comerciais" onclick="switchMainCategory('nao-comerciais')">
+                📦 Não Comerciais
+            </button>
+            <button class="main-category-tab-btn" data-category="operacoes-especiais" onclick="switchMainCategory('operacoes-especiais')">
+                📥 Op. Especiais
+            </button>
+        </div>
+
+        <main>
+            <!-- Seção de Upload -->
+            <section class="upload-section" id="upload-section">
+                <h2 class="section-collapsible-header" onclick="toggleSection('upload-section')">
+                    1. Enviar Arquivos
+                    <span class="section-toggle-chevron" id="upload-section-chevron">▼</span>
+                </h2>
+                <div class="section-body" id="upload-section-body">
+                <p class="info-text">Para análise de inventário de 2021: Primeiro envie os SPEDs de 2021 (ano base com movimentações), depois o SPED de fevereiro/2022 (estoque final).</p>
+
+                <div class="upload-container">
+                    <!-- Ano Corrente (Ano Base) -->
+                    <div class="year-section">
+                        <h3>Ano Corrente (Ano Base - Movimentações)</h3>
+                        <div class="upload-item">
+                            <label for="ano-referencia">
+                                <strong>Ano Base da Análise (ex: 2021)</strong>
+                            </label>
+                            <input type="number" id="ano-referencia" min="2000" max="2100" value="2021" class="year-input">
+                        </div>
+
+                        <div class="upload-item">
+                            <label for="sped-atual-files">
+                                <strong>Arquivos SPED do Ano Corrente (*.txt)</strong>
+                                <span class="required">*Obrigatório - Contém todos os movimentos C170 do ano base</span>
+                            </label>
+                            <div class="file-selection-options">
+                                <button type="button" class="btn-secondary" onclick="document.getElementById('sped-atual-files').click()">Selecionar Arquivos</button>
+                                <button type="button" class="btn-secondary" onclick="document.getElementById('sped-atual-folder').click()">Selecionar Pasta</button>
+                            </div>
+                            <input type="file" id="sped-atual-files" accept=".txt" multiple style="display: none;">
+                            <input type="file" id="sped-atual-folder" webkitdirectory directory multiple style="display: none;">
+                            <div class="file-list" id="sped-atual-list">Nenhum arquivo selecionado</div>
+                        </div>
+                    </div>
+
+                    <!-- Ano Posterior (Estoque Final) -->
+                    <div class="year-section">
+                        <h3>Ano Posterior (Estoque Final H010)</h3>
+                        <div class="upload-item">
+                            <label for="sped-anterior-files">
+                                <strong>Arquivos SPED do Ano Posterior (*.txt)</strong>
+                                <span class="optional">Opcional - Ex: fevereiro/2022 para pegar estoque final de 31/12/2021</span>
+                            </label>
+                            <div class="file-selection-options">
+                                <button type="button" class="btn-secondary" onclick="document.getElementById('sped-anterior-files').click()">Selecionar Arquivos</button>
+                                <button type="button" class="btn-secondary" onclick="document.getElementById('sped-anterior-folder').click()">Selecionar Pasta</button>
+                            </div>
+                            <input type="file" id="sped-anterior-files" accept=".txt" multiple style="display: none;">
+                            <input type="file" id="sped-anterior-folder" webkitdirectory directory multiple style="display: none;">
+                            <div class="file-list" id="sped-anterior-list">Nenhum arquivo selecionado</div>
+                        </div>
+                    </div>
+
+                    <!-- Planilhas -->
+                    <div class="year-section">
+                        <h3>Planilhas de Movimentação</h3>
+                        <div class="upload-item">
+                            <label for="entrada-file">
+                                <strong>Planilha de Compras/Entradas (*.xlsx, *.xls, *.csv)</strong>
+                                <span class="optional">Opcional</span>
+                            </label>
+                            <input type="file" id="entrada-file" accept=".xlsx,.xls,.csv">
+                            <span class="file-name" id="entrada-name">Nenhum arquivo selecionado</span>
+                        </div>
+
+                        <div class="upload-item">
+                            <label for="saida-file">
+                                <strong>Planilha de Vendas/Saídas (*.xlsx, *.xls, *.csv)</strong>
+                                <span class="optional">Opcional</span>
+                            </label>
+                            <input type="file" id="saida-file" accept=".xlsx,.xls,.csv">
+                            <span class="file-name" id="saida-name">Nenhum arquivo selecionado</span>
+                        </div>
+
+                        <div class="upload-item">
+                            <label for="eventos-file">
+                                <strong>Planilha de Eventos Fiscais (*.csv, *.xlsx, *.xls)</strong>
+                                <span class="optional">Opcional - Desconhecimento/Operação não Realizada</span>
+                            </label>
+                            <input type="file" id="eventos-file" accept=".csv,.xlsx,.xls">
+                            <span class="file-name" id="eventos-name">Nenhum arquivo selecionado</span>
+                        </div>
+                    </div>
+
+                    <button id="upload-btn" class="btn btn-primary">Enviar Arquivos</button>
+
+                    <!-- Mensagem de Upload -->
+                    <div class="upload-message" id="upload-message" style="display: none;"></div>
+                </div>
+                </div><!-- /.section-body upload -->
+            </section>
+
+            <!-- Seção de Processamento -->
+            <section class="process-section" id="process-section" style="display: none;">
+                <h2 class="section-collapsible-header" onclick="toggleSection('process-section')">
+                    2. Processar Inventário
+                    <span class="section-toggle-chevron" id="process-section-chevron">▼</span>
+                </h2>
+                <div class="section-body" id="process-section-body">
+                <div class="process-container">
+                    <button id="process-btn" class="btn btn-primary">Processar Inventário</button>
+                </div>
+                </div><!-- /.section-body process -->
+            </section>
+
+            <!-- Seção de Resultados -->
+            <section class="results-section" style="display: none;">
+                <h2>3. Resultados</h2>
+
+                <!-- Seção de Análises Avançadas -->
+                <div class="quick-analysis-section" id="quick-analysis-section" style="display: none;">
+                    <div class="quick-analysis-container">
+                        <div class="quick-analysis-label">
+                            <span class="analysis-icon">📊</span>
+                            <span class="analysis-text">Análises Avançadas</span>
+                        </div>
+                        <div class="quick-analysis-buttons">
+                            <button id="recalcular-precos-btn" class="btn-quick-analysis btn-quick-recalc" style="display: none;" onclick="recalcularPrecos()" title="Recalcula preco_unitario, regra_preco e valores monetários com as regras atuais (V, C, E, I), sem reprocessar o SPED">
+                                <span class="btn-icon">💱</span>
+                                <span class="btn-text">Atualizar Regras de Preço</span>
+                            </button>
+                            <button id="notas-nao-escrituradas-btn" class="btn-quick-analysis btn-quick-notas" style="display: none;">
+                                <span class="btn-icon">📋</span>
+                                <span class="btn-text">Notas não Escrituradas</span>
+                            </button>
+                            <button id="divergencias-tributarias-btn" class="btn-quick-analysis btn-quick-divergencias" style="display: none;">
+                                <span class="btn-icon">📊</span>
+                                <span class="btn-text">Análise Entrada x Saída (ICMS)</span>
+                            </button>
+                            <button id="historico-transferencias-btn" class="btn-quick-analysis btn-quick-historico" style="display: none;">
+                                <span class="btn-icon">📜</span>
+                                <span class="btn-text">Histórico de Movimentações</span>
+                            </button>
+                            <button id="reprocessar-movimentacao-btn" class="btn-quick-analysis btn-quick-reprocess" style="display: none;" onclick="reprocessarMovimentacao()" title="Re-parseia o SPED e a planilha de saída com o código atual, sem alterar o inventário">
+                                <span class="btn-icon">🔄</span>
+                                <span class="btn-text">Reprocessar Movimentação</span>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Dados do Contribuinte -->
+                <div class="contribuinte-info" id="contribuinte-info" style="display: none;">
+                    <div class="contribuinte-header">
+                        <h3>Dados do Contribuinte</h3>
+                    </div>
+                    <div class="contribuinte-dados">
+                        <div class="dado-item">
+                            <strong>Razão Social:</strong>
+                            <span id="contribuinte-razao-social">-</span>
+                        </div>
+                        <div class="dado-item">
+                            <strong>CNPJ:</strong>
+                            <span id="contribuinte-cnpj">-</span>
+                        </div>
+                        <div class="dado-item">
+                            <strong>Inscrição Estadual:</strong>
+                            <span id="contribuinte-ie">-</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Estatísticas -->
+                <div class="statistics">
+                    <h3>Estatísticas do Inventário</h3>
+                    <div class="stats-grid">
+                        <div class="stat-card">
+                            <div class="stat-value" id="total-itens">0</div>
+                            <div class="stat-label">Total de Itens</div>
+                        </div>
+                        <div class="stat-card stat-ok">
+                            <div class="stat-value" id="itens-ok">0</div>
+                            <div class="stat-label">Itens sem Alteração</div>
+                        </div>
+                        <div class="stat-card stat-saida-sem-nf">
+                            <div class="stat-value" id="itens-saida-sem-nf">0</div>
+                            <div class="stat-label">Saídas S/ NF</div>
+                        </div>
+                        <div class="stat-card stat-entrada-sem-nf">
+                            <div class="stat-value" id="itens-entrada-sem-nf">0</div>
+                            <div class="stat-label">Entradas S/ NF</div>
+                        </div>
+                        <div class="stat-card stat-transferidos" style="display:none;">
+                            <div class="stat-value" id="itens-transferidos">0</div>
+                            <div class="stat-label">Transferidos</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-value" id="valor-sped">R$ 0,00</div>
+                            <div class="stat-label">Valor Estoque Final SPED</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Resumo por Classificação ST -->
+                <div class="st-summary" id="st-summary" style="display: none;">
+                    <h3>Resumo por Classificação Tributária (ST)</h3>
+                    <div class="st-cards-grid">
+                        <div class="st-summary-card st-card-nao-st" onclick="switchInventoryTab('nao-st')">
+                            <div class="st-card-indicator"></div>
+                            <div class="st-card-content">
+                                <div class="st-card-title">Não-ST</div>
+                                <div class="st-card-value" id="st-nao-st-count">0</div>
+                                <div class="st-card-label">itens</div>
+                                <div class="st-card-amount" id="st-nao-st-value">R$ 0,00</div>
+                            </div>
+                        </div>
+                        <div class="st-summary-card st-card-st-puro" onclick="switchInventoryTab('st-puro')">
+                            <div class="st-card-indicator"></div>
+                            <div class="st-card-content">
+                                <div class="st-card-title">ST Puro</div>
+                                <div class="st-card-value" id="st-puro-count">0</div>
+                                <div class="st-card-label">itens</div>
+                                <div class="st-card-amount" id="st-puro-value">R$ 0,00</div>
+                            </div>
+                        </div>
+                        <div class="st-summary-card st-card-st-misto" onclick="switchInventoryTab('st-misto')">
+                            <div class="st-card-indicator"></div>
+                            <div class="st-card-content">
+                                <div class="st-card-title">ST Misto</div>
+                                <div class="st-card-value" id="st-misto-count">0</div>
+                                <div class="st-card-label">itens</div>
+                                <div class="st-card-amount" id="st-misto-value">R$ 0,00</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Filtros e Busca -->
+                <div class="filters">
+                    <div class="search-container">
+                        <input type="text" id="search-input" placeholder="Buscar por código ou descrição...">
+                        <button id="reset-search-btn" class="btn-reset" title="Limpar busca e filtros">✕ Limpar</button>
+                    </div>
+                    <!-- Botões de ação em massa -->
+                    <div class="bulk-actions" id="bulk-actions" style="display: none;">
+                        <span id="selected-count">0 itens selecionados</span>
+                        <!-- Dropdown de Transferência -->
+                        <div class="transfer-dropdown" id="transfer-dropdown">
+                            <button id="transfer-btn" class="btn-transfer">Transferir para ▼</button>
+                            <div class="transfer-options" id="transfer-options">
+                                <!-- Opções serão preenchidas dinamicamente pelo JavaScript -->
+                            </div>
+                        </div>
+                        <button id="batch-notes-pdf-btn" class="btn-batch-notes-pdf">🖨️ Notas PDF</button>
+                        <button id="batch-notes-excel-btn" class="btn-batch-notes-excel">📊 Notas Excel</button>
+                        <button id="bulk-delete-btn" class="btn-bulk-delete">Deletar Selecionados</button>
+                        <button id="bulk-restore-btn" class="btn-bulk-restore">Restaurar Selecionados</button>
+                        <button id="clear-selection-btn" class="btn-clear-selection">Limpar Seleção</button>
+                    </div>
+                    <!-- Abas de Inventário por Classificação ST (apenas para Mercadorias) -->
+                    <div class="inventory-tabs" id="inventory-tabs-st" style="display: none;">
+                        <button class="inventory-tab-btn active" data-inventory="nao-st" onclick="switchInventoryTab('nao-st')">
+                            📗 Inventário Não-ST
+                        </button>
+                        <button class="inventory-tab-btn" data-inventory="st-puro" onclick="switchInventoryTab('st-puro')">
+                            📕 Inventário ST Puro
+                        </button>
+                        <button class="inventory-tab-btn" data-inventory="st-misto" onclick="switchInventoryTab('st-misto')">
+                            📙 Inventário ST Misto
+                        </button>
+                    </div>
+
+                    <!-- Abas por Tipo de Item (apenas para Não Comerciais) -->
+                    <div class="inventory-tabs" id="inventory-tabs-tipo" style="display: none;">
+                        <button class="inventory-tab-btn active" data-tipo-item="07" onclick="switchTipoItem('07')">
+                            📦 Uso/Consumo (07)
+                        </button>
+                        <button class="inventory-tab-btn" data-tipo-item="08" onclick="switchTipoItem('08')">
+                            🏭 Imobilizado (08)
+                        </button>
+                        <button class="inventory-tab-btn" data-tipo-item="09" onclick="switchTipoItem('09')">
+                            🔧 Serviços (09)
+                        </button>
+                        <button class="inventory-tab-btn" data-tipo-item="99" onclick="switchTipoItem('99')">
+                            📋 Outras (99)
+                        </button>
+                        <button class="inventory-tab-btn" data-tipo-item="divergencia" onclick="switchTipoItem('divergencia')">
+                            ⚠️ Divergências (0200 vs C170)
+                        </button>
+                    </div>
+
+                    <!-- Abas por Subtipo (apenas para Operações Especiais) -->
+                    <div class="inventory-tabs" id="inventory-tabs-impdev" style="display: none;">
+                        <button class="inventory-tab-btn active" data-sub-impdev="importacao" onclick="switchSubImpDev('importacao')">
+                            🚢 Importação
+                        </button>
+                        <button class="inventory-tab-btn" data-sub-impdev="devolucao" onclick="switchSubImpDev('devolucao')">
+                            🔄 Devolução de Venda
+                        </button>
+                        <button class="inventory-tab-btn" data-sub-impdev="outras" onclick="switchSubImpDev('outras')">
+                            📋 Outras Entradas
+                        </button>
+                        <button class="inventory-tab-btn" data-sub-impdev="transferencia" onclick="switchSubImpDev('transferencia')">
+                            🔀 Transferência
+                        </button>
+                        <button class="inventory-tab-btn" data-sub-impdev="uso_consumo" onclick="switchSubImpDev('uso_consumo')">
+                            🔧 Uso/Consumo
+                        </button>
+                        <button class="inventory-tab-btn" data-sub-impdev="remessa_retorno" onclick="switchSubImpDev('remessa_retorno')">
+                            ↩️ Remessa/Retorno
+                        </button>
+                        <button class="btn btn-auto-transfer" onclick="buscarProdutosCodigoIgual()" title="Buscar produtos com códigos iguais em Mercadorias e transferir automaticamente">
+                            🔗 Transferência Automática
+                        </button>
+                    </div>
+
+                    <!-- Filtros de Status (dentro da aba ativa) -->
+                    <div class="filter-buttons">
+                        <button class="filter-btn active" data-filter="all">☰ Todos</button>
+                        <button class="filter-btn" data-filter="PRODUTOS_SEM_ALTERACAO">✓ Produtos sem Alteração</button>
+                        <button class="filter-btn" data-filter="SAIDA_SEM_NF">⚠ Saída S/ NF</button>
+                        <button class="filter-btn" data-filter="ENTRADA_SEM_NF">⚠ Entrada S/ NF</button>
+                        <button class="filter-btn" data-filter="COM_CONVERSAO">⚙ Itens com Conversão</button>
+                        <button class="filter-btn" data-filter="COM_SIMILARIDADE">🔗 Com Similaridade</button>
+                        <button class="filter-btn" data-filter="AGRUPADOS">📦 Itens Agrupados</button>
+                        <button class="filter-btn" data-filter="DELETADOS">🗑 Itens Deletados</button>
+                    </div>
+                </div>
+
+                <!-- Tabela de Inventário -->
+                <div class="table-container">
+                    <table id="inventory-table">
+                        <colgroup>
+                            <col style="width:var(--col-checkbox-width)">
+                            <col style="width:var(--col-codigo-width)">
+                            <col><!-- Descrição: auto -->
+                            <col style="width:var(--col-unidade-width)">
+                            <col style="width:var(--col-st-width)">
+                            <col style="width:var(--col-numerica-width)"><!-- Est. Inicial -->
+                            <col style="width:var(--col-numerica-width)"><!-- Est. Final -->
+                            <col style="width:var(--col-numerica-width)"><!-- Entradas NF -->
+                            <col style="width:var(--col-numerica-width)"><!-- Saídas NF -->
+                            <col style="width:var(--col-numerica-width)"><!-- Merc. Disponível -->
+                            <col style="width:var(--col-numerica-width)"><!-- Saída Apurada -->
+                            <col style="width:var(--col-numerica-width)"><!-- Saída sem NF -->
+                            <col style="width:var(--col-numerica-width)"><!-- Entrada sem NF -->
+                            <col style="width:var(--col-currency-width)"><!-- Preço Unitário -->
+                            <col style="width:var(--col-currency-width)"><!-- Valor Saídas sem NF -->
+                            <col style="width:var(--col-numerica-small-width)"><!-- Alíquota -->
+                            <col style="width:var(--col-currency-width)"><!-- Valor ICMS -->
+                            <col style="width:var(--col-status-width)"><!-- Status -->
+                            <col style="width:0"><!-- Ações (hidden) -->
+                        </colgroup>
+                        <thead>
+                            <tr>
+                                <th class="checkbox-col"><input type="checkbox" id="select-all-checkbox" title="Selecionar todos"></th>
+                                <th>Código</th>
+                                <th>Descrição</th>
+                                <th>UN</th>
+                                <th>ST</th>
+                                <th colspan="2" class="group-header">Estoque</th>
+                                <th colspan="2" class="group-header">Operação c/ NF</th>
+                                <th>(E) Mercadoria<br>Disponível<br>(A+C)</th>
+                                <th>(F) Saída<br>Apurada<br>(E-B)</th>
+                                <th>(G) Saída<br>sem NF<br>(F-D)</th>
+                                <th>(H) Entrada<br>sem NF<br>(D-F)</th>
+                                <th>(I) Preço<br>Unitário</th>
+                                <th id="valor-sem-nf-header">(J) Valor Saídas<br>sem NF (G×I)</th>
+                                <th>(K) Aliq.<br>(%)</th>
+                                <th>Valor<br>ICMS (J×K)</th>
+                                <th>Status</th>
+                                <th class="actions-col" style="display: none;">Ações</th>
+                            </tr>
+                            <tr class="sub-header">
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th>Inicial (A)</th>
+                                <th>Final (B)</th>
+                                <th>Entradas (C)</th>
+                                <th>Saídas (D)</th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th></th>
+                                <th class="actions-col" style="display: none;"></th>
+                            </tr>
+                        </thead>
+                        <tbody id="inventory-tbody">
+                            <!-- Dados serão inseridos aqui -->
+                        </tbody>
+                        <tfoot id="inventory-tfoot" style="display: none;">
+                        </tfoot>
+                    </table>
+                </div>
+
+                <!-- Botões de Exportação e Análises -->
+                <div class="export-buttons">
+                    <div class="export-group">
+                        <button id="export-excel-btn" class="btn btn-success">📊 Exportar Excel</button>
+                        <button id="export-csv-btn" class="btn btn-success">📄 Exportar CSV</button>
+                        <button id="export-pdf-btn" class="btn btn-success">📑 Exportar PDF</button>
+                    </div>
+                    <div class="analysis-group">
+                        <button id="detect-similarity-btn" class="btn btn-info">🔍 Detectar Produtos Similares</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Seção de Similaridade -->
+            <section class="similarity-section" style="display: none;">
+                <h2>Detecção de Similaridade entre Produtos</h2>
+
+                <div class="similarity-controls">
+                    <div class="similarity-slider">
+                        <label for="similarity-threshold">
+                            Sensibilidade de Detecção: <span id="threshold-value">75</span>%
+                        </label>
+                        <input type="range" id="similarity-threshold" min="50" max="95" value="75" step="5">
+                        <p class="slider-help">Menor = mais permissivo (detecta mais similaridades) | Maior = mais restritivo (apenas muito similares)</p>
+                    </div>
+                    <button id="redetect-btn" class="btn btn-secondary">Redetectar com Nova Sensibilidade</button>
+                    <button id="close-similarity-btn" class="btn btn-secondary">Fechar</button>
+                </div>
+
+                <!-- Indicador de Progresso de Similaridade -->
+                <div class="similarity-progress" id="similarity-progress" style="display: none;">
+                    <div class="similarity-spinner"></div>
+                    <p class="similarity-progress-text" id="similarity-progress-text">Analisando produtos...</p>
+                </div>
+
+                <div class="similarity-results" id="similarity-results">
+                    <!-- Grupos serão inseridos aqui -->
+                </div>
+            </section>
+
+            <!-- Loading -->
+            <div class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <p id="loading-text">Processando...</p>
+                <div class="progress-container">
+                    <div class="progress-bar" id="progress-bar"></div>
+                </div>
+                <p class="progress-percentage" id="progress-percentage">0%</p>
+            </div>
+
+            <!-- Mensagens -->
+            <div class="message" style="display: none;"></div>
+        </main>
+
+        <footer>
+            <p>&copy; 2025 Sistema de Levantamento de Estoque e Cruzamento Fiscal</p>
+        </footer>
+    </div>
+
+    <!-- Botão Flutuante - Voltar aos Resultados (fora do container para position fixed funcionar) -->
+    <button id="scroll-to-results-btn" class="scroll-to-results-btn" title="Voltar aos Resultados">
+        <svg class="scroll-btn-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="18 15 12 9 6 15"></polyline>
+        </svg>
+    </button>
+
+    <!-- Modal de Movimentação do Produto (Entrada + Saída) -->
+    <div id="sales-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>📦 Movimentação do Produto - <span id="modal-product-code"></span></h3>
+                <button class="modal-close-btn" onclick="closeSalesModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Informações do Produto -->
+                <div class="modal-info">
+                    <p><strong>Descrição:</strong> <span id="modal-product-desc"></span></p>
+                    <div style="display: flex; gap: 30px; margin-top: 10px;">
+                        <p style="font-size: 0.95em;"><strong>📥 Notas de Entrada:</strong> <span id="modal-total-entrada" style="color: #10b981; font-weight: normal;">0</span></p>
+                        <p style="font-size: 0.95em;"><strong>📤 Notas de Saída:</strong> <span id="modal-total-saida" style="color: #ef4444; font-weight: normal;">0</span></p>
+                        <p style="font-size: 0.95em;"><strong>📊 Total de Notas:</strong> <span id="modal-total-notas" style="color: #3b82f6; font-weight: normal;">0</span></p>
+                    </div>
+                </div>
+
+                <!-- SEÇÃO 1: NOTAS DE ENTRADA -->
+                <div style="margin-top: 25px; margin-bottom: 30px;">
+                    <h4 style="color: #10b981; border-bottom: 2px solid #10b981; padding-bottom: 8px; margin-bottom: 15px;">
+                        📥 Notas de Entrada
+                    </h4>
+                    <div class="modal-table-container">
+                        <table class="modal-table">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Nº da NF</th>
+                                    <th>Chave da NF</th>
+                                    <th>CST</th>
+                                    <th>Unidade (UN)</th>
+                                    <th>Quantidade</th>
+                                    <th>Valor Unitário</th>
+                                    <th>Valor Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-entrada-tbody">
+                                <!-- Dados de entrada serão inseridos aqui -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- SEÇÃO 2: NOTAS DE SAÍDA -->
+                <div style="margin-top: 30px;">
+                    <h4 style="color: #ef4444; border-bottom: 2px solid #ef4444; padding-bottom: 8px; margin-bottom: 15px;">
+                        📤 Notas de Saída
+                    </h4>
+                    <div class="modal-table-container">
+                        <table class="modal-table">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Nº da NF</th>
+                                    <th>Chave da NF</th>
+                                    <th>CST</th>
+                                    <th>Unidade (UN)</th>
+                                    <th>Quantidade</th>
+                                    <th>Valor Unitário</th>
+                                    <th>Valor Total</th>
+                                </tr>
+                            </thead>
+                            <tbody id="modal-sales-tbody">
+                                <!-- Dados de saída serão inseridos aqui -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success" onclick="exportModalExcel()">📊 Exportar Excel</button>
+                <button class="btn btn-success" onclick="exportModalPdf()">📑 Exportar PDF</button>
+                <button class="btn btn-secondary" onclick="closeSalesModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal de Notas não Escrituradas -->
+    <div id="notas-nao-escrituradas-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>📋 Análise de Notas não Escrituradas</h3>
+                <button class="modal-close-btn" onclick="closeNotasNaoEscrituradasModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Estatísticas Gerais -->
+                <div style="margin-bottom: 20px;">
+                    <h4 style="margin-bottom: 15px; color: #1e293b;">📊 Resumo Geral</h4>
+                    <div class="notas-stats">
+                        <div class="notas-stat-card">
+                            <h4>Total Analisadas</h4>
+                            <p id="stat-total-analisadas" title="Total de notas fiscais únicas processadas (SPED + Planilhas, sem duplicatas)">0</p>
+                            <small style="color: #64748b; font-size: 0.75em;">Notas únicas</small>
+                        </div>
+                        <div class="notas-stat-card">
+                            <h4>Notas com Problemas</h4>
+                            <p id="stat-notas-problematicas" title="Notas com eventos fiscais registrados" style="color: #f59e0b;">0</p>
+                            <small style="color: #64748b; font-size: 0.75em;">Com eventos</small>
+                        </div>
+                        <div class="notas-stat-card">
+                            <h4>Produtos Removidos</h4>
+                            <p id="stat-produtos-removidos" title="Produtos excluídos do inventário por notas problemáticas">0</p>
+                            <small style="color: #64748b; font-size: 0.75em;">Do inventário</small>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Notas Inválidas -->
+                <div style="margin-bottom: 20px;">
+                    <h4 style="margin-bottom: 10px; color: #1e293b;">⚠️ Notas Inválidas</h4>
+                    <p style="color: #64748b; font-size: 0.9em; margin-bottom: 15px;">Notas com eventos críticos: Desconhecimento da Operação e Operação não Realizada</p>
+                    <div class="notas-stats">
+                        <div class="notas-stat-card notas-stat-card-red" style="background: #fef2f2; border-left: 4px solid #ef4444;">
+                            <h4>Notas Inválidas</h4>
+                            <p id="stat-notas-invalidas">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- TIPO 2: Ausentes do SPED -->
+                <div style="margin-bottom: 20px;">
+                    <h4 style="margin-bottom: 10px; color: #1e293b;">🔵 Tipo 2: Ausentes do SPED</h4>
+                    <p style="color: #64748b; font-size: 0.9em; margin-bottom: 15px;">Notas que aparecem na planilha mas não constam no SPED C100</p>
+                    <div class="notas-stats">
+                        <div class="notas-stat-card notas-stat-card-blue" style="background: #eff6ff; border-left: 4px solid #3b82f6;">
+                            <h4>Ausentes - Entrada</h4>
+                            <p id="stat-ausentes-entrada">0</p>
+                        </div>
+                        <div class="notas-stat-card notas-stat-card-cyan" style="background: #f0f9ff; border-left: 4px solid #0ea5e9;">
+                            <h4>Ausentes - Saída</h4>
+                            <p id="stat-ausentes-saida">0</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs -->
+                <div class="tabs-container">
+                    <div class="tabs">
+                        <button class="tab-btn active" onclick="switchNotasTab('produtos-removidos')">🗑️ Produtos Removidos</button>
+                        <button class="tab-btn" onclick="switchNotasTab('notas-invalidas')">⚠️ Notas Inválidas</button>
+                        <button class="tab-btn" onclick="switchNotasTab('ausentes-entrada')">🔵 Ausentes - Entrada</button>
+                        <button class="tab-btn" onclick="switchNotasTab('ausentes-saida')">🔵 Ausentes - Saída</button>
+                    </div>
+
+                    <!-- Tab Content: Produtos Removidos -->
+                    <div id="tab-produtos-removidos" class="tab-content active">
+                        <h4>Produtos Removidos do Inventário</h4>
+                        <p style="color: #64748b; margin-bottom: 15px;">Estes produtos foram encontrados em notas com eventos fiscais problemáticos e foram removidos do inventário principal.</p>
+                        <div class="modal-table-container">
+                            <table class="modal-table">
+                                <thead>
+                                    <tr>
+                                        <th>Código</th>
+                                        <th>Descrição</th>
+                                        <th>Tipo</th>
+                                        <th>Fonte</th>
+                                        <th>Chave NFe</th>
+                                        <th>Nº Nota</th>
+                                        <th>Data</th>
+                                        <th>CFOP</th>
+                                        <th>Quantidade</th>
+                                        <th>Valor Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-produtos-removidos"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab Content: Notas Inválidas -->
+                    <div id="tab-notas-invalidas" class="tab-content">
+                        <h4>⚠️ Notas Inválidas (Eventos Críticos)</h4>
+                        <p style="color: #64748b; margin-bottom: 15px;">Notas com eventos de Desconhecimento da Operação e Operação não Realizada (Entrada e Saída)</p>
+                        <div class="modal-table-container">
+                            <table class="modal-table">
+                                <thead>
+                                    <tr>
+                                        <th>Tipo</th>
+                                        <th>Chave NFe</th>
+                                        <th>Evento</th>
+                                        <th>Nº Nota</th>
+                                        <th>Data</th>
+                                        <th>CFOP</th>
+                                        <th>Qtd Itens</th>
+                                        <th>Valor Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-notas-invalidas"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab Content: Ausentes - Entrada (TIPO 2) -->
+                    <div id="tab-ausentes-entrada" class="tab-content">
+                        <h4>🔵 Tipo 2: Notas de Entrada Ausentes do SPED</h4>
+                        <p style="color: #64748b; margin-bottom: 15px;">Notas que aparecem na planilha de entrada mas não constam no SPED C100</p>
+                        <p style="color: #94a3b8; font-size: 0.9em; margin-bottom: 15px;">💡 <em>Detalhes dos produtos removidos: Veja a aba "Produtos Removidos"</em></p>
+                        <div class="modal-table-container">
+                            <table class="modal-table">
+                                <thead>
+                                    <tr>
+                                        <th>Chave NFe</th>
+                                        <th>Nº Nota</th>
+                                        <th>Data</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-ausentes-entrada"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Tab Content: Ausentes - Saída (TIPO 2) -->
+                    <div id="tab-ausentes-saida" class="tab-content">
+                        <h4>🔵 Tipo 2: Notas de Saída Ausentes do SPED</h4>
+                        <p style="color: #64748b; margin-bottom: 15px;">Notas que aparecem na planilha de saída mas não constam no SPED C100</p>
+                        <p style="color: #94a3b8; font-size: 0.9em; margin-bottom: 15px;">💡 <em>Detalhes dos produtos removidos: Veja a aba "Produtos Removidos"</em></p>
+                        <div class="modal-table-container">
+                            <table class="modal-table">
+                                <thead>
+                                    <tr>
+                                        <th>Chave NFe</th>
+                                        <th>Nº Nota</th>
+                                        <th>Data</th>
+                                        <th>Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="tbody-ausentes-saida"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success" onclick="exportNotasNaoEscrituradasExcel()">Exportar Excel</button>
+                <button class="btn btn-secondary" onclick="closeNotasNaoEscrituradasModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Divergências Tributárias -->
+    <div id="divergencias-tributarias-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-extra-large">
+            <div class="modal-header">
+                <h3>📊 Análise de Divergências Tributárias - Entrada x Saída (ICMS)</h3>
+                <button class="modal-close-btn" onclick="closeDivergenciasTributariasModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Info Contribuinte -->
+                <p id="divergencias-contribuinte-info" style="font-size:0.85em;color:#374151;margin:0 0 10px;padding:6px 10px;background:#f9fafb;border-radius:4px;border-left:3px solid #6366f1;"></p>
+                <!-- Filtros -->
+                <div class="divergencias-filters">
+                    <div class="filter-row">
+                        <select id="filtro-mes-divergencia" class="filter-select" onchange="recarregarAnaliseDivergencias()">
+                            <option value="">📅 Todos os Meses</option>
+                        </select>
+                        <div class="fontes-info">
+                            ℹ️ Fontes: <strong>SPED Entradas</strong> + <strong>Planilha Saídas</strong>
+                        </div>
+                    </div>
+                    <div class="filter-row">
+                        <select id="filtro-tipo-divergencia" class="filter-select" onchange="filtrarDivergenciasPorTipo()">
+                            <option value="TODOS">📋 Todos os Tipos</option>
+                            <option value="ENTRADA_NORMAL_SAIDA_ST">⚠️ Saída ST</option>
+                            <option value="ENTRADA_NORMAL_SAIDA_ISENTA">💰 Saída Isenta</option>
+                            <option value="ENTRADA_NORMAL_SAIDA_REDUCAO">📉 Redução BC</option>
+                            <option value="ENTRADA_NORMAL_SAIDA_SUSPENSA">⏸️ Suspensa/Diferida</option>
+                        </select>
+                        <input type="number" id="filtro-valor-minimo" class="filter-input" placeholder="Valor mínimo R$" onchange="filtrarDivergenciasPorValor()">
+                        <input type="text" id="filtro-busca-produto" class="filter-input" placeholder="Buscar produto..." oninput="buscarProdutoDivergencia()">
+                    </div>
+                </div>
+
+                <!-- Resumo por Tipo -->
+                <div class="divergencias-summary">
+                    <h4>Resumo por Tipo de Divergência</h4>
+                    <div class="divergencias-cards">
+                        <div class="div-card div-card-st" id="card-st">
+                            <div class="div-card-header">
+                                <span class="div-card-icon">⚠️</span>
+                                <span class="div-card-title">Entrada Normal → Saída ST</span>
+                            </div>
+                            <div class="div-card-body">
+                                <div class="div-card-value" id="count-st">0</div>
+                                <div class="div-card-label">produtos</div>
+                                <div class="div-card-amount" id="valor-st">R$ 0,00</div>
+                                <div class="div-card-label">crédito potencial</div>
+                            </div>
+                        </div>
+                        <div class="div-card div-card-isenta" id="card-isenta">
+                            <div class="div-card-header">
+                                <span class="div-card-icon">💰</span>
+                                <span class="div-card-title">Entrada Normal → Saída Isenta</span>
+                            </div>
+                            <div class="div-card-body">
+                                <div class="div-card-value" id="count-isenta">0</div>
+                                <div class="div-card-label">produtos</div>
+                                <div class="div-card-amount" id="valor-isenta">R$ 0,00</div>
+                                <div class="div-card-label">crédito acumulado</div>
+                            </div>
+                        </div>
+                        <div class="div-card div-card-reducao" id="card-reducao">
+                            <div class="div-card-header">
+                                <span class="div-card-icon">📉</span>
+                                <span class="div-card-title">Entrada Normal → Redução BC</span>
+                            </div>
+                            <div class="div-card-body">
+                                <div class="div-card-value" id="count-reducao">0</div>
+                                <div class="div-card-label">produtos</div>
+                                <div class="div-card-amount" id="valor-reducao">R$ 0,00</div>
+                                <div class="div-card-label">diferença</div>
+                            </div>
+                        </div>
+                        <div class="div-card div-card-suspensa" id="card-suspensa">
+                            <div class="div-card-header">
+                                <span class="div-card-icon">⏸️</span>
+                                <span class="div-card-title">Entrada Normal → Suspensa/Diferida</span>
+                            </div>
+                            <div class="div-card-body">
+                                <div class="div-card-value" id="count-suspensa">0</div>
+                                <div class="div-card-label">produtos</div>
+                                <div class="div-card-amount" id="valor-suspensa">R$ 0,00</div>
+                                <div class="div-card-label">crédito diferido</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabela de Produtos -->
+                <div class="divergencias-table-section">
+                    <h4>Produtos com Divergências</h4>
+                    <div class="modal-table-container">
+                        <table class="modal-table">
+                            <thead>
+                                <tr>
+                                    <th>Tipo</th>
+                                    <th>Código</th>
+                                    <th>Descrição</th>
+                                    <th>CSTs Entrada</th>
+                                    <th>CSTs Saída</th>
+                                    <th>Alíq. Entrada</th>
+                                    <th>Alíq. Saída</th>
+                                    <th>Crédito Entrada</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-divergencias"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div style="display:flex;gap:8px;">
+                    <button class="btn btn-danger" onclick="exportarDivergenciasPDF()">📄 Exportar PDF</button>
+                    <button class="btn btn-success" onclick="exportarDivergenciasExcel()">📊 Exportar Excel</button>
+                </div>
+                <button class="btn btn-secondary" onclick="closeDivergenciasTributariasModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Notas Excluídas da Análise de Divergências -->
+    <div id="notas-excluidas-divergencias-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>🚫 Notas Excluídas da Análise de Divergências</h3>
+                <button class="modal-close-btn" onclick="closeNotasExcluidasDivergenciasModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Descrição -->
+                <div style="background: #fef3c7; border-left: 4px solid #f59e0b; padding: 15px; border-radius: 6px; margin-bottom: 20px;">
+                    <p style="margin: 0; color: #92400e; font-size: 0.95em;">
+                        <strong>⚠️ Aviso:</strong> Essas notas foram excluídas da análise de divergências tributárias por não estarem corretamente escrituradas no SPED.
+                        Para mais detalhes, consulte a opção <strong>"📋 Notas não Escrituradas"</strong>.
+                    </p>
+                </div>
+
+                <!-- Estatísticas -->
+                <div class="notas-stats" style="margin-bottom: 25px;">
+                    <div class="notas-stat-card notas-stat-card-red" style="background: #fef2f2; border-left: 4px solid #ef4444;">
+                        <h4>Total Excluídas</h4>
+                        <p id="stat-excluidas-total">0</p>
+                        <small style="color: #7f1d1d; font-size: 0.75em;">notas</small>
+                    </div>
+                    <div class="notas-stat-card notas-stat-card-orange" style="background: #fff7ed; border-left: 4px solid #f97316;">
+                        <h4>Com Eventos Fiscais</h4>
+                        <p id="stat-excluidas-tipo1">0</p>
+                        <small style="color: #9a3412; font-size: 0.75em;">Tipo 1</small>
+                    </div>
+                    <div class="notas-stat-card notas-stat-card-blue" style="background: #eff6ff; border-left: 4px solid #3b82f6;">
+                        <h4>Ausentes do SPED</h4>
+                        <p id="stat-excluidas-tipo2">0</p>
+                        <small style="color: #1e40af; font-size: 0.75em;">Tipo 2</small>
+                    </div>
+                </div>
+
+                <!-- Tabela de Notas Excluídas -->
+                <div style="margin-top: 20px;">
+                    <h4 style="margin-bottom: 15px; color: #1e293b;">📋 Lista Completa de Notas Excluídas</h4>
+                    <div class="modal-table-container">
+                        <table class="modal-table">
+                            <thead>
+                                <tr>
+                                    <th>Chave NFe</th>
+                                    <th>Nº Nota</th>
+                                    <th>Data</th>
+                                    <th>Motivo Exclusão</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-notas-excluidas-divergencias"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Detalhes do Produto (Drill-down) -->
+    <div id="produto-divergencia-detalhes-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>🔍 Detalhes da Divergência - <span id="detalhe-produto-codigo"></span></h3>
+                <button class="modal-close-btn" onclick="closeProdutoDivergenciaDetalhesModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Informações do Produto -->
+                <div class="produto-detalhes-info">
+                    <h4 id="detalhe-produto-descricao"></h4>
+                    <div class="produto-detalhes-tags">
+                        <span class="tag-tipo" id="detalhe-tipo-divergencia"></span>
+                    </div>
+                    <p id="detalhe-contribuinte-info" style="font-size:0.82em;color:#374151;margin:6px 0 0;padding:5px 10px;background:#f9fafb;border-radius:4px;border-left:3px solid #6366f1;"></p>
+                </div>
+
+                <!-- Resumo Fiscal -->
+                <div class="resumo-fiscal-grid">
+                    <div class="resumo-fiscal-card">
+                        <h5>📥 Entradas</h5>
+                        <p><strong>Quantidade:</strong> <span id="detalhe-qtd-entrada">0</span></p>
+                        <p><strong>Valor Total:</strong> <span id="detalhe-valor-entrada">R$ 0,00</span></p>
+                        <p><strong>ICMS Total:</strong> <span id="detalhe-icms-entrada">R$ 0,00</span></p>
+                        <p><strong>CSTs:</strong> <span id="detalhe-csts-entrada">-</span></p>
+                    </div>
+                    <div class="resumo-fiscal-card">
+                        <h5>📤 Saídas</h5>
+                        <p><strong>Quantidade:</strong> <span id="detalhe-qtd-saida">0</span></p>
+                        <p><strong>Valor Total:</strong> <span id="detalhe-valor-saida">R$ 0,00</span></p>
+                        <p><strong>ICMS Total:</strong> <span id="detalhe-icms-saida">R$ 0,00</span></p>
+                        <p><strong>CSTs:</strong> <span id="detalhe-csts-saida">-</span></p>
+                    </div>
+                </div>
+
+                <!-- Notas Fiscais de Entrada -->
+                <div class="notas-detalhes-section">
+                    <h5>📥 Notas Fiscais de Entrada</h5>
+                    <div class="modal-table-container">
+                        <table class="modal-table modal-table-small">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Nº Nota</th>
+                                    <th>Chave NFe</th>
+                                    <th>CST</th>
+                                    <th>CFOP</th>
+                                    <th>Qtd</th>
+                                    <th>Valor do Item</th>
+                                    <th>BC ICMS</th>
+                                    <th>Alíq%</th>
+                                    <th>ICMS</th>
+                                    <th style="min-width:70px">BC ICMS ST</th>
+                                    <th style="min-width:65px">Valor ST</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-notas-entrada-detalhe"></tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <!-- Notas Fiscais de Saída -->
+                <div class="notas-detalhes-section">
+                    <h5>📤 Notas Fiscais de Saída</h5>
+                    <div class="modal-table-container">
+                        <table class="modal-table modal-table-small">
+                            <thead>
+                                <tr>
+                                    <th>Data</th>
+                                    <th>Nº Nota</th>
+                                    <th>Chave NFe</th>
+                                    <th>CST</th>
+                                    <th>CFOP</th>
+                                    <th>Qtd</th>
+                                    <th>Valor do Item</th>
+                                    <th>BC ICMS</th>
+                                    <th>Alíq%</th>
+                                    <th>ICMS</th>
+                                    <th style="min-width:70px">BC ICMS ST</th>
+                                    <th style="min-width:65px">Valor ST</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-notas-saida-detalhe"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <div style="display:flex;gap:10px;">
+                    <button class="btn btn-danger" onclick="exportarDetalhesDivergenciaPDF()">📄 Exportar PDF</button>
+                    <button class="btn btn-success" onclick="exportarDetalhesDivergenciaExcel()">📊 Exportar Excel</button>
+                </div>
+                <button class="btn btn-secondary" onclick="closeProdutoDivergenciaDetalhesModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Busca de Produto para Transferência (Importação/Devolução) -->
+    <div id="transfer-search-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>🔍 Transferir para Produto</h3>
+                <button class="modal-close-btn" onclick="fecharModalTransferenciaImpDev()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="transfer-search-info">
+                    <p><strong>Destino:</strong> <span id="transfer-dest-label"></span></p>
+                    <p><strong>Itens selecionados:</strong> <span id="transfer-selected-count"></span></p>
+                </div>
+                <div class="search-container" style="margin-bottom: 15px;">
+                    <input type="text" id="transfer-search-input" placeholder="Buscar produto por código ou descrição..." oninput="filtrarProdutosTransferencia()">
+                </div>
+                <div class="modal-table-container" style="max-height: 400px; overflow-y: auto;">
+                    <table class="modal-table">
+                        <thead>
+                            <tr>
+                                <th style="width: 40px;"></th>
+                                <th>Código</th>
+                                <th>Descrição</th>
+                                <th>Unidade</th>
+                                <th>Categoria Atual</th>
+                            </tr>
+                        </thead>
+                        <tbody id="transfer-search-results">
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" id="confirmar-transferencia-btn" onclick="confirmarTransferenciaImpDev()" disabled>Confirmar Transferência</button>
+                <button class="btn btn-secondary" onclick="fecharModalTransferenciaImpDev()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Transferência Automática (códigos iguais) -->
+    <div id="auto-transfer-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content" style="width:95%;max-width:1400px;">
+            <div class="modal-header">
+                <h3>🔗 Transferência Automática — <span id="auto-transfer-subtab"></span></h3>
+                <button class="modal-close-btn" onclick="fecharAutoTransferModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div id="auto-transfer-summary" class="transfer-search-info" style="display:flex;gap:30px;padding:10px 16px;background:#f1f5f9;border-radius:8px;margin-bottom:14px;font-size:0.95em;"></div>
+                <div style="margin-bottom:10px;display:flex;align-items:center;gap:10px;">
+                    <label><input type="checkbox" id="auto-transfer-select-all" checked onchange="toggleAutoTransferAll(this.checked)"> Selecionar todos</label>
+                </div>
+                <div style="max-height:50vh;overflow-y:auto;border:1px solid #e2e8f0;border-radius:8px;">
+                    <table class="modal-table">
+                        <thead>
+                            <tr>
+                                <th style="width:40px;"><input type="checkbox" checked onchange="toggleAutoTransferAll(this.checked)"></th>
+                                <th>Código</th>
+                                <th>Descrição (Imp/Dev)</th>
+                                <th>Qtd Entrada</th>
+                                <th>Descrição (Destino)</th>
+                                <th>Categoria Destino</th>
+                            </tr>
+                        </thead>
+                        <tbody id="auto-transfer-tbody"></tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="modal-footer" style="border-top:1px solid #e2e8f0;padding-top:14px;">
+                <button class="btn btn-primary" id="auto-transfer-confirm-btn" onclick="executarTransferenciaAutomatica()">Transferir Selecionados</button>
+                <button class="btn btn-secondary" onclick="fecharAutoTransferModal()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Histórico de Transferências/Movimentações -->
+    <div id="historico-transferencias-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>📜 Histórico de Movimentações</h3>
+                <button class="modal-close-btn" onclick="closeHistoricoTransferenciasModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Estatísticas -->
+                <div class="historico-stats">
+                    <div class="historico-stat-card">
+                        <div class="historico-stat-value" id="hist-total-movimentacoes">0</div>
+                        <div class="historico-stat-label">Total de Movimentações</div>
+                    </div>
+                    <div class="historico-stat-card">
+                        <div class="historico-stat-value" id="hist-total-itens">0</div>
+                        <div class="historico-stat-label">Itens Movimentados</div>
+                    </div>
+                    <div class="historico-stat-card">
+                        <div class="historico-stat-value" id="hist-transferencias">0</div>
+                        <div class="historico-stat-label">Transferências</div>
+                    </div>
+                    <div class="historico-stat-card">
+                        <div class="historico-stat-value" id="hist-delecoes">0</div>
+                        <div class="historico-stat-label">Deleções</div>
+                    </div>
+                </div>
+
+                <!-- Tabela de Histórico -->
+                <div class="historico-table-section">
+                    <h4>Registro de Movimentações</h4>
+                    <div class="modal-table-container">
+                        <table class="modal-table">
+                            <thead>
+                                <tr>
+                                    <th>ID</th>
+                                    <th>Data</th>
+                                    <th>Tipo</th>
+                                    <th>Origem</th>
+                                    <th>Destino</th>
+                                    <th>Códigos</th>
+                                    <th style="width:100px;">Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="tbody-historico-transferencias">
+                                <tr><td colspan="7" class="historico-empty">Nenhuma movimentação registrada</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-success" onclick="exportarHistoricoExcel()">📊 Exportar Excel</button>
+                <button class="btn btn-success" onclick="exportarHistoricoPDF()">📑 Exportar PDF</button>
+                <button class="btn btn-danger" onclick="limparHistoricoTransferencias()">🗑️ Limpar Histórico</button>
+                <button class="btn btn-secondary" onclick="closeHistoricoTransferenciasModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Gerenciador de Backups -->
+    <div id="backup-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content modal-large">
+            <div class="modal-header">
+                <h3>💾 Gerenciador de Backups</h3>
+                <button class="modal-close-btn" onclick="closeBackupModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <!-- Upload de Backup Externo -->
+                <div class="backup-upload-section">
+                    <h4>📤 Importar Backup Externo</h4>
+                    <p class="backup-help-text">Importe um arquivo de backup (.json) de outro computador ou local.</p>
+                    <div class="backup-upload-area">
+                        <input type="file" id="backup-file-input" accept=".json" style="display: none;">
+                        <button class="btn btn-secondary" onclick="document.getElementById('backup-file-input').click()">
+                            Selecionar Arquivo .json
+                        </button>
+                        <span id="backup-file-name" class="backup-file-name">Nenhum arquivo selecionado</span>
+                        <button id="upload-backup-btn" class="btn btn-primary" onclick="uploadBackupFile()" style="display: none;">
+                            Importar
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Lista de Backups -->
+                <div class="backup-list-section">
+                    <div class="backup-list-header">
+                        <h4>📋 Backups Salvos</h4>
+                        <button class="btn btn-secondary btn-small" onclick="refreshBackupList()">🔄 Atualizar</button>
+                    </div>
+                    <div class="backup-list-container">
+                        <table class="backup-table">
+                            <thead>
+                                <tr>
+                                    <th>Data/Hora</th>
+                                    <th>Empresa</th>
+                                    <th>CNPJ</th>
+                                    <th>Ano</th>
+                                    <th>Produtos</th>
+                                    <th>Tamanho</th>
+                                    <th>Ações</th>
+                                </tr>
+                            </thead>
+                            <tbody id="backup-list-tbody">
+                                <tr><td colspan="7" class="backup-empty">Carregando backups...</td></tr>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-secondary" onclick="closeBackupModal()">Fechar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal: Salvar Backup -->
+    <div id="salvar-backup-modal" class="modal-overlay" style="display: none;">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h3>💾 Salvar Backup</h3>
+                <button class="modal-close-btn" onclick="closeSalvarBackupModal()">&times;</button>
+            </div>
+            <div class="modal-body">
+                <div class="backup-info">
+                    <p><strong>Empresa:</strong> <span id="backup-empresa-nome">-</span></p>
+                    <p><strong>CNPJ:</strong> <span id="backup-empresa-cnpj">-</span></p>
+                    <p><strong>Ano de Referência:</strong> <span id="backup-ano-ref">-</span></p>
+                    <p><strong>Total de Produtos:</strong> <span id="backup-total-produtos">-</span></p>
+                </div>
+                <div class="backup-options">
+                    <label for="backup-nome-custom">Nome do backup (opcional):</label>
+                    <input type="text" id="backup-nome-custom" placeholder="Ex: analise_completa" maxlength="50">
+                    <small class="backup-nome-help">Se deixar vazio, será usado: CNPJ_DATA_HORA</small>
+                </div>
+                <div class="backup-actions">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="backup-download" checked>
+                        Baixar cópia do backup
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button class="btn btn-primary" onclick="executarSalvarBackup()">💾 Salvar Backup</button>
+                <button class="btn btn-secondary" onclick="closeSalvarBackupModal()">Cancelar</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bibliotecas para Exportação (servidas localmente — funciona sem internet) -->
+    <script src="/static/xlsx.full.min.js"></script>
+    <script src="/static/jspdf.umd.min.js"></script>
+    <script src="/static/jspdf.plugin.autotable.min.js"></script>
+
+    <script src="/static/script.js"></script>
+</body>
+</html>

@@ -1,0 +1,12 @@
+# Ignorar arquivos de upload/backups e logs locais
+downloads/
+uploads/
+backups/
+levantamento.log
+*.log
+*.tmp
+*.temp
+*.pyc
+__pycache__/
+*.DS_Store
+Thumbs.db
